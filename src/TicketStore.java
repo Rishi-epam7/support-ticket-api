@@ -10,4 +10,14 @@ public class TicketStore {
         nextId = nextId + 1;
         return ticket;
     }
+
+    // Find Ticket
+    public synchronized Ticket find(long id) {
+        for (Ticket ticket : tickets) {
+            if(ticket.getId() == id) {
+                return ticket;
+            }
+        }
+        return null;
+    }
 }
