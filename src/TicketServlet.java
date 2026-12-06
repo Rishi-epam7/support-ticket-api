@@ -88,4 +88,89 @@ public class TicketServlet extends HttpServlet {
         response.getWriter().println("title=" + ticket.getTitle());
         response.getWriter().println("status=" + ticket.getStatus());
     }
+
+
+    @Override
+    protected void doPut(HttpServletRequest request,
+                         HttpServletResponse response) throws IOException {
+
+        response.setContentType("text/plain;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+
+        String pathInfo = request.getPathInfo();
+
+        if (pathInfo == null || !pathInfo.matches("/[^/]+/status")) {
+            sendError(response, HttpServletResponse.SC_NOT_FOUND,
+                    "Unknown path.");
+            return;
+        }
+
+        String[] segments = pathInfo.split("/");
+        String idText = segments[1];
+
+        if (!idText.matches("[0-9]+")) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    INVALID_ID);
+            return;
+        }
+
+        long id;
+
+        try {
+            id = Long.parseLong(idText);
+        } catch (NumberFormatException e) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    INVALID_ID);
+            return;
+        }
+
+        if (id <= 0) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    INVALID_ID);
+            return;
+        }
+
+        String contentType = request.getContentType();
+
+        if (contentType == null ||
+                !"text/plain".equalsIgnoreCase(
+                        contentType.split(";", 2)[0].trim())) {
+
+            sendError(response,
+                    HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE,
+                    "Content-Type must be text/plain");
+            return;
+        }
+
+        request.setCharacterEncoding("UTF-8");
+
+        String body = request.getReader().lines()
+                .collect(java.util.stream.Collectors.joining("\n"));
+
+        if (body.length() > 512) {
+            sendError(response, 413, "Request body is too long");
+            return;
+        }
+
+        if (!"RESOLVED".equals(body.strip())) {
+            sendError(response, HttpServletResponse.SC_BAD_REQUEST,
+                    "status must be RESOLVED");
+            return;
+        }
+
+        Ticket ticket = store.resolve(id);
+
+        if (ticket == null) {
+            sendError(response, HttpServletResponse.SC_NOT_FOUND,
+                    "Ticket not found.");
+            return;
+        }
+
+        response.setStatus(HttpServletResponse.SC_OK);
+
+        response.getWriter().println(
+                "status=" + ticket.getStatus()
+        );
+    }
+
 }
