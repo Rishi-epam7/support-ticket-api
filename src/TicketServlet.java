@@ -2,10 +2,12 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
 import java.io.IOException;
 
 @WebServlet(urlPatterns = {"/tickets", "/tickets/*"})
 public class TicketServlet extends HttpServlet {
+    private static final int MAX_STATUS_BODY_LENGTH = 512;
     private static final String INVALID_ID = "Ticket ID must be a positive integer.";
 
     private final TicketStore store = new TicketStore();
@@ -89,7 +91,6 @@ public class TicketServlet extends HttpServlet {
         response.getWriter().println("status=" + ticket.getStatus());
     }
 
-
     @Override
     protected void doPut(HttpServletRequest request,
                          HttpServletResponse response) throws IOException {
@@ -144,15 +145,19 @@ public class TicketServlet extends HttpServlet {
 
         request.setCharacterEncoding("UTF-8");
 
-        String body = request.getReader().lines()
-                .collect(java.util.stream.Collectors.joining("\n"));
-
-        if (body.length() > 512) {
-            sendError(response, 413, "Request body is too long");
-            return;
+        BufferedReader reader = request.getReader();
+        StringBuilder body = new StringBuilder();
+        int character;
+        while ((character = reader.read()) != -1) {
+            if (body.length() == MAX_STATUS_BODY_LENGTH) {
+                sendError(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                        "Request body is too long");
+                return;
+            }
+            body.append((char) character);
         }
 
-        if (!"RESOLVED".equals(body.strip())) {
+        if (!"RESOLVED".equals(body.toString().strip())) {
             sendError(response, HttpServletResponse.SC_BAD_REQUEST,
                     "status must be RESOLVED");
             return;
@@ -172,5 +177,4 @@ public class TicketServlet extends HttpServlet {
                 "status=" + ticket.getStatus()
         );
     }
-
 }
